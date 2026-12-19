@@ -1,0 +1,12 @@
+# Netlify serves the page as static files from public/. The API (/api/*) runs as one
+# function, netlify/functions/api.mjs, which uses the same code as `npm start`.
+[build]
+  command = "npm test"   # the tests run on every deploy; a failing test stops it
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["data/**"]   # the function reads data/service-usage.json at runtime

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanUsage } from './clean.js';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// import.meta.url is missing if a host re-bundles this file as CommonJS; fall back to the working directory.
+export const ROOT = import.meta.url ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') : process.cwd();
 const DEFAULT_DATA = path.join(ROOT, 'data', 'service-usage.json');
 
 /** Reads and cleans the data file once. DATA_FILE overrides the default path. */

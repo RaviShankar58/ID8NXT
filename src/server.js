@@ -1,8 +1,6 @@
-// Zero-dependency HTTP server: a small JSON API over the cleaned data, plus the static page.
+// Zero-dependency HTTP server for running locally: the JSON API (src/api.js) plus the static page.
 // Data is read and cleaned once at startup; it is ~240 rows, so it lives in memory.
-// Endpoints (all GET): /api/services, /api/summary, /api/timeseries, /api/data-quality,
-// /api/brief (plain text) and /api/export.csv. All but services and data-quality take
-// ?service=&from=&to= (dates as YYYY-MM-DD).
+// On Netlify the same API runs as a function instead (netlify/functions/api.mjs).
 //
 //   node src/server.js [--port 4000] [--open]     (see --help)
 import http from 'node:http';
@@ -11,11 +9,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { buildBrief } from './brief.js';
-import { ROOT, loadDataset, validateFilters } from './dataset.js';
-import { buildSummary, buildTimeseries, filterRecords } from './metrics.js';
+import { HttpError, handleApi } from './api.js';
+import { ROOT, loadDataset } from './dataset.js';
 
 export { loadDataset };
+export { parseFilters, recordsToCsv } from './api.js';
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 const CONTENT_TYPES = {
@@ -25,58 +23,6 @@ const CONTENT_TYPES = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-/** Validates ?service=&from=&to=. Bad input is a 400 with a readable message, never a crash. */
-export function parseFilters(dataset, params) {
-  try {
-    return validateFilters(dataset, Object.fromEntries(params));
-  } catch (error) {
-    throw new HttpError(400, error.message);
-  }
-}
-
-/** A non-JSON response from a route: plain text or a file download. */
-class RawBody {
-  constructor(body, contentType, filename) {
-    Object.assign(this, { body, contentType, filename });
-  }
-}
-
-const CSV_COLUMNS = [
-  ['date', (r) => r.date],
-  ['service', (r) => r.service],
-  ['region', (r) => r.region],
-  ['requests', (r) => r.requests],
-  ['errors', (r) => r.errors],
-  ['error_rate', (r) => (r.errors === null || !r.requests ? null : +(r.errors / r.requests).toFixed(6))],
-  ['p95_ms', (r) => r.latencyMs],
-  ['cost_usd', (r) => r.cost],
-  ['flags', (r) => r.outliers.map((key) => `${key}-spike`).join(' ')],
-];
-
-/** The cleaned rows as CSV. Empty cells are values we treated as missing, never zeros. */
-export function recordsToCsv(records) {
-  const cell = (value) => {
-    if (value === null || value === undefined) return '';
-    const text = String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const header = CSV_COLUMNS.map(([name]) => name).join(',');
-  return [header, ...records.map((r) => CSV_COLUMNS.map(([, get]) => cell(get(r))).join(','))].join('\n') + '\n';
-}
-
-function sendJson(res, status, body) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(payload);
-}
 
 async function sendStatic(res, pathname) {
   const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -92,51 +38,22 @@ async function sendStatic(res, pathname) {
   res.end(body);
 }
 
-const routes = {
-  '/api/services': (dataset) => ({
-    services: dataset.services,
-    fields: dataset.fields,
-    span: dataset.span,
-    source: dataset.source,
-  }),
-  '/api/summary': (dataset, params) => buildSummary(dataset.records, parseFilters(dataset, params)),
-  '/api/timeseries': (dataset, params) => buildTimeseries(dataset.records, parseFilters(dataset, params)),
-  '/api/data-quality': (dataset) => ({ source: dataset.source, ...dataset.report }),
-  '/api/brief': (dataset, params) => {
-    const filters = parseFilters(dataset, params);
-    return new RawBody(buildBrief(buildSummary(dataset.records, filters), dataset, filters), 'text/plain; charset=utf-8');
-  },
-  '/api/export.csv': (dataset, params) => {
-    const filters = parseFilters(dataset, params);
-    const name = ['service-usage-clean', filters.service, filters.from, filters.to].filter(Boolean).join('_');
-    return new RawBody(recordsToCsv(filterRecords(dataset.records, filters)), 'text/csv; charset=utf-8', `${name}.csv`);
-  },
-};
-
 export function createServer(dataset) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      const { status, headers, body } = handleApi(dataset, url, req.method);
+      res.writeHead(status, headers);
+      return res.end(body);
+    }
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
-      const route = routes[url.pathname];
-      if (route) {
-        const result = route(dataset, url.searchParams);
-        if (!(result instanceof RawBody)) return sendJson(res, 200, result);
-        const headers = { 'Content-Type': result.contentType, 'Cache-Control': 'no-store' };
-        if (result.filename) headers['Content-Disposition'] = `attachment; filename="${result.filename}"`;
-        res.writeHead(200, headers);
-        return res.end(result.body);
-      }
-      if (url.pathname.startsWith('/api/')) throw new HttpError(404, `No such endpoint: ${url.pathname}`);
       await sendStatic(res, url.pathname);
     } catch (error) {
       if (!(error instanceof HttpError)) console.error(error);
       const status = error instanceof HttpError ? error.status : 500;
-      if (url.pathname.startsWith('/api/')) sendJson(res, status, { error: status === 500 ? 'Internal error' : error.message });
-      else {
-        res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end(status === 404 ? 'Not found' : 'Error');
-      }
+      res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(status === 404 ? 'Not found' : 'Error');
     }
   });
 }

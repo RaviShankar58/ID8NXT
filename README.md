@@ -6,7 +6,7 @@
 
 ![Node](https://img.shields.io/badge/node-%E2%89%A518.18-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f)
-![Tests](https://img.shields.io/badge/tests-43%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-45%20passing-2ea44f)
 ![Run](https://img.shields.io/badge/run-npm%20start-257de0)
 
 <picture>
@@ -22,7 +22,7 @@
 
 ```bash
 npm start     # → http://localhost:3000
-npm test      # 43 tests
+npm test      # 45 tests
 ```
 
 It needs Node 18.18 or newer and has **no dependencies**, so there's nothing to install.
@@ -51,6 +51,17 @@ They also check the conclusions themselves: that only search is flagged, that it
 | `DATA_FILE=other.json npm start` | Point the dashboard at another export with the same shape |
 
 These commands are also in the page's command palette: press **⌘K**, type `npm`, and choose one to copy it.
+</details>
+
+<details>
+<summary><b>Deploying (Netlify)</b></summary>
+
+<br>
+
+`netlify.toml` sets up the whole deploy, so connecting the repo on Netlify is enough:
+- The page is served as static files from `public/`.
+- `/api/*` runs as one function, `netlify/functions/api.mjs`. It uses the same route code as `npm start`.
+- Every deploy runs `npm test` first, so a failing test stops the deploy.
 </details>
 
 ---
@@ -219,9 +230,11 @@ src/clean.js      raw rows → clean records + a report of every fix    (pure)
 src/metrics.js    records + filters → summary, trends, flags, impact   (pure; thresholds in one place)
 src/brief.js      summary → the plain-text morning brief; `npm run brief`
 src/dataset.js    loads and cleans the file once; checks filter values
-src/server.js     node:http: the JSON API plus the page; --port / --open / --help
+src/api.js        the API routes: URL → { status, headers, body }, whatever the host
+src/server.js     local server: the API plus the page; --port / --open / --help
+netlify/          the same API as a Netlify Function (netlify.toml sets up the deploy)
 public/           index.html, app.js, styles.css: plain DOM and hand-drawn SVG charts
-test/             node:test: cleaning, metrics, and the API against the real file
+test/             node:test: cleaning, metrics, the API, and the Netlify Function
 ```
 
 All endpoints are `GET`. Bad filter values return `400` with a readable message.

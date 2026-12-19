@@ -6,3 +6,6 @@ node_modules/
 # Private planning notes: kept locally, never pushed
 prd.md
 curr.md
+
+# Netlify CLI local state
+.netlify/

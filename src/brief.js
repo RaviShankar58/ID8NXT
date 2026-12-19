@@ -55,7 +55,7 @@ export function buildBrief(summary, dataset, { service } = {}) {
 }
 
 // `npm run brief` (or `node src/brief.js --service search --from 2026-10-15`) prints the brief.
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = import.meta.url && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const { values } = parseArgs({
     options: { service: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } },
