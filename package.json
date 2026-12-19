@@ -1,0 +1,16 @@
+{
+  "name": "service-health-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A morning dashboard for an operations lead: which services are getting worse, and how sure we are of the data.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "brief": "node src/brief.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

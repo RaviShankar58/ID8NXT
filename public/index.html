@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service health · morning brief</title>
+  <script>
+    // Apply a saved theme before first paint, so there is no flash of the wrong theme.
+    try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23257de0'/%3E%3Cpath d='M2 8.5h3l1.5-4 3 7 1.5-3H14' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="20" height="20"><path d="M1.5 8.5h3l1.5-4 3 7 1.5-3h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <h1>Service health</h1>
+          <p class="subtitle" id="subtitle">Loading…</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="open-palette" title="Commands (⌘K / Ctrl+K)">
+          <span class="btn-text">Commands</span> <kbd id="palette-kbd">⌘K</kbd>
+        </button>
+        <button type="button" class="btn" id="copy-brief" title="Copy a plain-text summary to paste into chat"></button>
+        <a class="btn" id="export-csv" href="/api/export.csv" download title="Download the cleaned rows for this view"></a>
+        <button type="button" class="btn icon-only" id="theme-toggle"></button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <div class="filterbar" role="toolbar" aria-label="Filters">
+      <div class="dropdown" id="range-dd"></div>
+      <div class="dropdown" id="service-dd"></div>
+      <label class="searchbox">
+        <span class="visually-hidden">Search services or issues</span>
+        <span id="search-icon"></span>
+        <input type="search" id="search" placeholder="Search services or issues" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <button type="button" id="reset" class="btn ghost">Reset</button>
+    </div>
+
+    <main id="main">
+      <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+
+      <section class="card" aria-labelledby="attention-title">
+        <div class="card-head">
+          <div>
+            <h2 id="attention-title">Needs attention</h2>
+            <p class="card-note" id="attention-note"></p>
+          </div>
+        </div>
+        <ul class="alerts" id="attention"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="chart-title">
+        <div class="card-head">
+          <div>
+            <h2 id="chart-title">Daily trend</h2>
+            <p class="card-note" id="chart-note"></p>
+          </div>
+          <div class="tabs" role="tablist" id="metric-tabs" aria-label="Metric"></div>
+        </div>
+        <figure class="chart" id="chart">
+          <div class="chart-plot" id="chart-plot"></div>
+          <div class="tooltip" id="tooltip" role="status" hidden></div>
+        </figure>
+        <details class="table-view">
+          <summary>Show as table</summary>
+          <div id="chart-table"></div>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="services-title">
+        <div class="card-head">
+          <div>
+            <h2 id="services-title">All services</h2>
+            <p class="card-note">Worst first. "Last 7 days" is compared with the 7 days before. Click a service to focus the page on it.</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="services">
+            <thead>
+              <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Error rate</th>
+                <th scope="col" class="num">p95 latency</th>
+                <th scope="col" class="num">Requests/day</th>
+                <th scope="col" id="trend-head">Trend</th>
+                <th scope="col">Data notes</th>
+              </tr>
+            </thead>
+            <tbody id="services-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details class="card quality" id="quality" open>
+        <summary><h2>Data checks</h2> <span id="quality-summary" class="card-note"></span></summary>
+        <ul id="quality-list" class="quality-list"></ul>
+      </details>
+
+      <footer class="footnote" id="footnote"></footer>
+    </main>
+  </div>
+
+  <div class="palette-backdrop" id="palette" hidden>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="palette-input">
+        <span id="palette-icon"></span>
+        <input id="palette-input" placeholder="Type a command, a service, or a metric…" autocomplete="off"
+               role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+      </div>
+      <ul id="palette-list" role="listbox" aria-label="Commands"></ul>
+      <div class="palette-foot"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</div>
+    </div>
+  </div>
+
+  <dialog class="brief-dialog" id="brief-dialog" aria-labelledby="brief-title">
+    <div class="brief-head">
+      <h2 id="brief-title">Morning brief</h2>
+      <p class="card-note" id="brief-note"></p>
+    </div>
+    <pre id="brief-text" tabindex="0"></pre>
+    <div class="brief-actions">
+      <button type="button" class="btn ghost" id="brief-close">Close</button>
+      <button type="button" class="btn" id="brief-copy">Copy</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

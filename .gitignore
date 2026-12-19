@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.log
+.env
+
+# Private planning notes: kept locally, never pushed
+prd.md
+curr.md
