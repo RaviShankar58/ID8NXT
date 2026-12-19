@@ -4,15 +4,20 @@
 
 **The page an operations lead opens first. It answers four questions: which service is getting worse, since when, how much it hurts, and how far to trust the data.**
 
+[![Live demo](https://img.shields.io/badge/live%20demo-id8nxt.netlify.app-00ad9f?logo=netlify&logoColor=white)](https://id8nxt.netlify.app/)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518.18-339933?logo=node.js&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f)
 ![Tests](https://img.shields.io/badge/tests-45%20passing-2ea44f)
 ![Run](https://img.shields.io/badge/run-npm%20start-257de0)
 
+### [▶ Open the live dashboard](https://id8nxt.netlify.app/) · [Jump straight to the problem](https://id8nxt.netlify.app/?service=search)
+
+<a href="https://id8nxt.netlify.app/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
   <img alt="The dashboard: one service getting worse, error rate, spend, the alert for search, and the daily error-rate chart" src="docs/dashboard-light.png" width="920">
 </picture>
+</a>
 
 </div>
 
@@ -62,6 +67,8 @@ These commands are also in the page's command palette: press **⌘K**, type `npm
 - The page is served as static files from `public/`.
 - `/api/*` runs as one function, `netlify/functions/api.mjs`. It uses the same route code as `npm start`.
 - Every deploy runs `npm test` first, so a failing test stops the deploy.
+
+It's live at **https://id8nxt.netlify.app** and redeploys on every push to `main`.
 </details>
 
 ---
@@ -149,7 +156,7 @@ Each service is listed with a status dot, its status and its region, and the men
 **Why it matters:** you can see who's red *before* you pick, so choosing a service is already part of triage.
 
 ### 7 · Made for a quick daily look
-- **Shareable views.** The filters are kept in the URL, so "look at this" is just a link.
+- **Shareable views.** The filters are kept in the URL, so "look at this" is just a link, for example [id8nxt.netlify.app/?service=search](https://id8nxt.netlify.app/?service=search).
 - **Light and dark themes,** remembered between visits.
 - **Works on a phone,** in case those ten minutes happen on the commute.
 - **Keyboard support:** arrow keys move along the chart, and every chart can also be shown as a table.
